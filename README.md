@@ -236,3 +236,77 @@ Rustdoc entry points:
 ```bash
 cargo doc --workspace --no-deps --open
 ```
+
+
+## Original prompt
+
+This whole thing was coded fully by GPT-5.2 Codex on a single prompt:
+
+```
+Right now Massa smart contracts are written in AssemblyScript. We would like to provide a drop-in replacement allowing people to write them in Rust withoutu changing anything in the node.
+Massa documentation: https://docs.massa.net/ 
+
+Clone the following repos:
+https://github.com/massalabs/massa-as-sdk           this is the AssemblyScript SDK used to build massa WASM smart contracts and that we will mimic in rust
+https://github.com/massalabs/massa-sc-runtime       this is the massa node machinery that executes the compiled WASM smart contracts 
+https://github.com/massalabs/as-ffi-bindings.git    this is the memory model used by the massa node when interacting with the WASM smart contracts (assemblyscript memory mdoel)
+https://github.com/massalabs/massa-sc-examples      those are example smart contracts in Massa, we want to replicate the developer experience
+https://github.com/massalabs/as                     those are assemblyscript helpers and libs that we want to replicate
+https://github.com/massalabs/massa-web3             contains common tools and libs (also for front-end), as well as the smart contract deployment system
+https://github.com/massalabs/massa                  the massa node repo
+
+
+Prefer rust 2024.
+
+Check how everything is implemented and works together.
+Don't bother with the WASMV1 stuff (including ABIs), only focus on AS stuff.
+Don't prefix with 0x00, the 0x00 is already the one the wasm magic starts with (I know it's not super clean but that's how it was set historically).
+
+Once you are familiar, create a no-std, stub (non-deallocating) allocator rust version of the SDK, tools, libs so that people can easily write smart contracts in rust instead of AS but that it works out of the box on the current sc runtime (AS version).
+
+I want to be able to write smart contracts in rust for massa, with the smoothest possible developer experience and max performance, then call a command to easily deploy the smart contract (like it is done with npm run deploy).
+
+
+For the developer experience, all user exported functions need to take an array of bytes and return an array of bytes (see sc runtime).
+I don't want the SC developer to need to write any weird no_mangle, extern c, or manipulate pointers. Wrap it all nicely in a `massa_export` proc_macro that allows the user to just export functions that take an array of &[u8] and return a Vec<u8>. 
+
+he user will have the choice to use an equivelent of Args to deserialize and serialize arrays of bytes.
+
+SCs written in rust must be call-compatible with SCs written in AS. 
+
+Warning: be careful with utf8 / utf16.
+
+Basically I want a dev experience similar to the current massa AS one but in rust.
+
+Make sure I can also easily deploy to blockchain with this rust system like I did with npm run deploy usign massa-web3, but this time the deployment system is fully in rust and very convenient and documented for devs.
+
+Test the example smart contracts execution directly by running the massa-sc-runtime on it and check the results to make sure everything works (ABI calls, user exported function calls with arguments and return values, Args...).
+
+Performance, developer experience simplicity, wasm size minimization, and code complexity minimization are paramount.
+
+Write a couple of examples and a documentaiton on how to init them, dev them, test them, deploy them on buildnet.
+the examples must involve getting multiple arguments through Args, processing them, calling an ABI and returning a set of values with Args as well 
+
+Create a separate test framework that allows executing and testing the smart contracts using massa-sc-runtime under realistic conditions, and try to deploy and call some functions of the examples.
+Don't depend on cloned repos through relative paths, depend on the git repos directly.
+
+
+Here is a buildnet address with funds (only for temporary testing):
+private key: S1kgnH7urzKbS21t1QaJpA9jySEqGeVfXE5kym1syHUmYVcSUTd
+address: AU1VCcJHYjR2cnQ3yembLo7dESX9x14esJxL1qzPJg2Shm7FV3MG
+
+To make sure everything works end to end, try to deploy one of the example SCs on buildnet, call one of its functions with arguments, and get the computed result from the event system (make sure the SC emits an event depending on the inputs).
+
+Make sure you don't duplicate stuff uselessly, all the serialization /  deserialization, args, tools, wrappers etc... that are used by both the deployer, the test framework, and the smart contracts themselves or any other pieces should be made as shared crates
+
+When you are done:  
+* review and cleanup / factor / compartmentalzie / improve the code
+* ensure clippy passes, no warnings
+* delete the unused cloned repos
+* create the gitignore
+* cleanup the code
+
+When you plan, keep this full prompt as-is as an intro to the plan. That way we never lose information on context summarization.
+
+
+```
