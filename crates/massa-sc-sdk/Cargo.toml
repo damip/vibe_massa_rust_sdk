@@ -1,0 +1,15 @@
+[package]
+name = "massa-sc-sdk"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[features]
+default = ["panic-abort"]
+panic-abort = []
+
+[dependencies]
+massa-args = { path = "../massa-args", default-features = false }
+
+[dev-dependencies]
+anyhow = { workspace = true }

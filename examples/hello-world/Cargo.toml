@@ -1,0 +1,12 @@
+[package]
+name = "hello-world"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+massa-sc-sdk = { path = "../../crates/massa-sc-sdk", default-features = false, features = ["panic-abort"] }
+massa-export = { path = "../../crates/massa-export" }

@@ -1,0 +1,10 @@
+/target/
+**/target/
+**/*.wasm
+**/*.wasm_add
+**/*.wasm.map
+**/*.lock
+**/.DS_Store
+**/.env
+**/.env.*
+**/node_modules/

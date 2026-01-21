@@ -1,0 +1,22 @@
+[package]
+name = "massa-cli"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+anyhow = { workspace = true }
+base64 = "0.22"
+clap = { workspace = true }
+hex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { version = "1.37", features = ["rt-multi-thread", "macros"] }
+reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
+wasm-encoder = "0.32"
+wasmparser = "0.121"
+
+massa-args = { path = "../massa-args" }
+massa-models = { git = "https://github.com/massalabs/massa", package = "massa_models" }
+massa-signature = { git = "https://github.com/massalabs/massa", package = "massa_signature" }
