@@ -5,25 +5,25 @@
 //! `extern "C"` or pointer handling is needed.
 //!
 //! # Function signature
-//! ```rust,ignore
-//! # extern crate alloc;
-//! # use massa_export::massa_export;
-//! #[massa_export]
-//! pub fn entry(binary_args: &[u8]) -> alloc::vec::Vec<u8> {
-//!     // decode using massa_types::Args and return serialized output
-//!     alloc::vec::Vec::new()
-//! }
-//! ```
 //!
-//! # Example
-//! ```rust,ignore
-//! extern crate alloc;
+//! The decorated function must have exactly this signature:
+//! - Input: `&[u8]` (serialized arguments)
+//! - Output: `Vec<u8>` (serialized return value)
 //!
+//! # Generated code
+//!
+//! The macro transforms your function into two parts:
+//! 1. Your original function (renamed internally)
+//! 2. A `#[no_mangle] extern "C"` wrapper that handles pointer-based I/O
+//!
+//! # Example usage in a smart contract
+//!
+//! ```rust
 //! use massa_export::massa_export;
-//! use massa_sc_sdk::Args;
+//! use massa_types::Args;
 //!
 //! #[massa_export]
-//! pub fn add(binary_args: &[u8]) -> alloc::vec::Vec<u8> {
+//! pub fn add(binary_args: &[u8]) -> Vec<u8> {
 //!     let mut args = Args::from_bytes(binary_args.to_vec());
 //!     let a = args.next_u64().unwrap();
 //!     let b = args.next_u64().unwrap();
@@ -32,14 +32,54 @@
 //!     out.into_bytes()
 //! }
 //! ```
+//!
+//! # Compile-time checks
+//!
+//! The macro will produce a compile error if:
+//! - The function doesn't take exactly one `&[u8]` argument
+//! - The function doesn't return `Vec<u8>`
+//!
+//! ```compile_fail
+//! use massa_export::massa_export;
+//!
+//! // This fails: wrong argument type
+//! #[massa_export]
+//! pub fn bad_input(x: u64) -> Vec<u8> {
+//!     vec![]
+//! }
+//! ```
+//!
+//! ```compile_fail
+//! use massa_export::massa_export;
+//!
+//! // This fails: wrong return type
+//! #[massa_export]
+//! pub fn bad_output(args: &[u8]) -> String {
+//!     String::new()
+//! }
+//! ```
 
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
 use syn::{ItemFn, ReturnType, Type, parse_macro_input};
 
 /// Export a Rust function as a Massa ABI entry point.
+///
+/// This attribute macro transforms a function with signature `fn(&[u8]) -> Vec<u8>`
+/// into a WASM-compatible export that the Massa runtime can invoke.
+///
+/// # Example
+///
+/// ```rust
+/// use massa_export::massa_export;
+///
+/// #[massa_export]
+/// pub fn my_function(args: &[u8]) -> Vec<u8> {
+///     // Process args and return result
+///     args.to_vec()
+/// }
+/// ```
 #[proc_macro_attribute]
-/// Generates an ABI wrapper that accepts/returns AS-compatible buffers.
 pub fn massa_export(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let mut func = parse_macro_input!(item as ItemFn);
     let sig = &func.sig;

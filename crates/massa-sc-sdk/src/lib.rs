@@ -5,27 +5,56 @@
 //! helpers for contract-to-host and contract-to-contract interactions.
 //!
 //! # Getting started
+//!
 //! Use the `massa_export` macro and `Args` to decode inputs and encode outputs.
+//! A typical smart contract function looks like:
 //!
-//! ```rust,ignore
-//! #![no_std]
-//! extern crate alloc;
+//! ```rust,no_run
+//! // In your lib.rs with #![no_std]
+//! // use massa_export::massa_export;
+//! // use massa_sc_sdk::{abi, Args};
+//! //
+//! // #[massa_export]
+//! // pub fn add(binary_args: &[u8]) -> Vec<u8> {
+//! //     let mut args = Args::from_bytes(binary_args.to_vec());
+//! //     let a = args.next_u64().unwrap();
+//! //     let b = args.next_u64().unwrap();
+//! //     abi::generate_event(&format!("sum={}", a + b));
+//! //     let mut out = Args::new();
+//! //     out.add_u64(a + b);
+//! //     out.into_bytes()
+//! // }
+//! ```
 //!
-//! use massa_export::massa_export;
-//! use massa_sc_sdk::{abi, Args};
+//! # Using Args for serialization
 //!
-//! #[massa_export]
-//! pub fn add(binary_args: &[u8]) -> alloc::vec::Vec<u8> {
-//!     let mut args = Args::from_bytes(binary_args.to_vec());
-//!     let a = args.next_u64().unwrap();
-//!     let b = args.next_u64().unwrap();
+//! The `Args` type (re-exported from `massa_types`) handles argument encoding:
 //!
-//!     abi::generate_event(&alloc::format!("sum={}", a + b));
+//! ```rust
+//! use massa_sc_sdk::Args;
 //!
-//!     let mut out = Args::new();
-//!     out.add_u64(a + b);
-//!     out.into_bytes()
-//! }
+//! // Serialize arguments
+//! let mut args = Args::new();
+//! args.add_u64(42).add_string("hello");
+//! let bytes = args.into_bytes();
+//!
+//! // Deserialize them back
+//! let mut reader = Args::from_bytes(bytes);
+//! assert_eq!(reader.next_u64().unwrap(), 42);
+//! assert_eq!(reader.next_string().unwrap(), "hello");
+//! ```
+//!
+//! # Using U256 for large integers
+//!
+//! The `U256` type provides 256-bit unsigned integers:
+//!
+//! ```rust
+//! use massa_sc_sdk::U256;
+//!
+//! let a = U256::from(1_000_000_u64);
+//! let b = U256::from(2_000_000_u64);
+//! let sum = a + b;
+//! assert_eq!(sum, U256::from(3_000_000_u64));
 //! ```
 //!
 //! # Modules

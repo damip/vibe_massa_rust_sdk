@@ -8,10 +8,10 @@ license = "MIT OR Apache-2.0"
 anyhow = { workspace = true }
 sha2 = "0.10"
 sha3 = "0.10"
+massa-types = { path = "../massa-types" }
 
 massa-sc-runtime = { git = "https://github.com/massalabs/massa-sc-runtime" }
 massa-proto-rs = { git = "https://github.com/massalabs/massa-proto-rs.git", rev = "9bfbbe1b5dc62815aa2b9f9c5b827b0198da65e3" }
 
 [dev-dependencies]
 hex = { workspace = true }
-massa-types = { path = "../massa-types" }
