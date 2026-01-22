@@ -8,7 +8,7 @@ Current crates:
 
 - `massa-sc-sdk`: no-std SDK with AS-compatible ABI and memory layout
 - `massa-export`: proc-macro to export Rust functions without `no_mangle` or pointer juggling
-- `massa-args`: shared Args serialization compatible with AS/JS
+- `massa-types`: shared types (`Args`, `U256`) with serialization compatible with AS/JS
 - `massa-cli`: deploy/call/events tooling in Rust (JSON-RPC)
 - `massa-testkit`: test framework that runs contracts with `massa-sc-runtime`
 - `examples/*`: ready-to-build contracts
@@ -32,7 +32,7 @@ This repository contains:
 
 - A no-std SDK that mirrors the AssemblyScript memory model and ABI
 - A procedural macro that removes the need for `#[no_mangle]`/FFI boilerplate
-- A shared `Args` encoder/decoder compatible with `massa-web3` and AS
+- A shared `Args` encoder/decoder and `U256` type compatible with `massa-web3` and AS
 - A lightweight Rust CLI for deploy/call/events (JSON-RPC)
 - A runtime testkit that runs contracts against `massa-sc-runtime`
 
@@ -102,7 +102,7 @@ Use `massa_export` and `massa-sc-sdk`:
 extern crate alloc;
 
 use massa_export::massa_export;
-use massa_sc_sdk::{abi, Args};
+use massa_sc_sdk::{abi, Args, U256};
 
 #[massa_export]
 pub fn process(binary_args: &[u8]) -> alloc::vec::Vec<u8> {
@@ -115,6 +115,20 @@ pub fn process(binary_args: &[u8]) -> alloc::vec::Vec<u8> {
 
     let mut out = Args::new();
     out.add_u64(sum);
+    out.into_bytes()
+}
+
+// U256 example
+#[massa_export]
+pub fn add_u256(binary_args: &[u8]) -> alloc::vec::Vec<u8> {
+    let mut args = Args::from_bytes(binary_args.to_vec());
+    let a = args.next_u256().unwrap();
+    let b = args.next_u256().unwrap();
+
+    let sum = a + b;
+    
+    let mut out = Args::new();
+    out.add_u256(sum);
     out.into_bytes()
 }
 ```
@@ -147,13 +161,51 @@ cargo build -p my-contract --release --target wasm32v1-none
 - ABI strings are UTF-16 (AssemblyScript). The SDK handles conversions for host calls.
 - `Args` strings are UTF-8, matching AS/JS serialization.
 
+## U256 Type
+
+The `U256` type provides a 256-bit unsigned integer compatible with Massa's AssemblyScript `u256`:
+
+```rust
+use massa_types::U256;
+
+// Construction
+let a = U256::from(1000u64);
+let b = U256::from_dec_str("123456789012345678901234567890").unwrap();
+let c = U256::from_hex_str("0xDEADBEEF").unwrap();
+let d = U256::from_le_bytes([0u8; 32]);
+
+// Arithmetic (like native integers)
+let sum = a + b;
+let diff = b - a;
+let product = a * b;
+let quotient = b / a;
+let remainder = b % a;
+
+// Checked arithmetic
+let result = U256::MAX.checked_add(U256::ONE); // None
+let safe_sum = a.checked_add(b).unwrap();
+
+// Saturating arithmetic
+let clamped = U256::MAX.saturating_add(U256::ONE); // U256::MAX
+
+// Bitwise operations
+let and = a & b;
+let or = a | b;
+let xor = a ^ b;
+let shifted = a << 64;
+
+// Serialization (little-endian, compatible with AS)
+let bytes = a.to_le_bytes();
+let recovered = U256::from_le_bytes(bytes);
+```
+
 ## Testing with `massa-sc-runtime`
 
 `massa-testkit` executes WASM directly via the runtime:
 
 ```rust
 use massa_testkit::TestRuntime;
-use massa_args::Args;
+use massa_types::Args;
 
 let wasm = std::fs::read("target/wasm32v1-none/release/args_demo.wasm")?;
 let mut args = Args::new();
@@ -169,7 +221,7 @@ Crates and examples:
 
 - `crates/massa-sc-sdk`: AS-compatible SDK + allocator
 - `crates/massa-export`: `#[massa_export]` macro
-- `crates/massa-args`: shared serialization
+- `crates/massa-types`: shared types and serialization (`Args`, `U256`)
 - `crates/massa-cli`: deploy/call/events in Rust (JSON-RPC)
 - `crates/massa-testkit`: runtime test framework
 - `examples/hello-world`: minimal storage + event flow
@@ -178,7 +230,7 @@ Crates and examples:
 Rustdoc entry points:
 
 - `massa_sc_sdk` module docs: ABI, storage, context, memory
-- `massa_args` for serialization details
+- `massa_types` for serialization details and U256
 - `massa_export` for macro usage
 - `massa_cli` for deploy/call/events usage
 - `massa_testkit` for runtime testing

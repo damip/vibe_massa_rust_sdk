@@ -14,4 +14,4 @@ massa-proto-rs = { git = "https://github.com/massalabs/massa-proto-rs.git", rev 
 
 [dev-dependencies]
 hex = { workspace = true }
-massa-args = { path = "../massa-args" }
+massa-types = { path = "../massa-types" }

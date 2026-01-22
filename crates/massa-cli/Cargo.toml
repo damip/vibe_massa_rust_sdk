@@ -17,6 +17,6 @@ reqwest = { version = "0.12", features = ["json", "rustls-tls"] }
 wasm-encoder = "0.32"
 wasmparser = "0.121"
 
-massa-args = { path = "../massa-args" }
+massa-types = { path = "../massa-types" }
 massa-models = { git = "https://github.com/massalabs/massa", package = "massa_models" }
 massa-signature = { git = "https://github.com/massalabs/massa", package = "massa_signature" }

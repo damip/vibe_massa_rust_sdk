@@ -33,7 +33,6 @@ use anyhow::{Context, Result, anyhow};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use clap::{Parser, Subcommand};
-use massa_args::Args;
 use massa_models::address::Address;
 use massa_models::amount::Amount;
 use massa_models::datastore::Datastore;
@@ -44,6 +43,7 @@ use massa_models::operation::{
 use massa_models::secure_share::SecureShareContent;
 use massa_models::slot::Slot;
 use massa_signature::{KeyPair, PublicKey, Signature};
+use massa_types::Args;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;

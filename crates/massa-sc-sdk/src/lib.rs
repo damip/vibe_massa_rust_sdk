@@ -46,7 +46,7 @@ pub mod context;
 pub mod memory;
 pub mod storage;
 
-pub use massa_args::Args;
+pub use massa_types::{Args, U256};
 
 #[cfg(all(feature = "panic-abort", target_arch = "wasm32"))]
 #[panic_handler]

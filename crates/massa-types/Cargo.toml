@@ -1,8 +1,9 @@
 [package]
-name = "massa-args"
+name = "massa-types"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
+description = "Massa blockchain types and Args serialization for smart contracts"
 
 [features]
 default = ["std"]

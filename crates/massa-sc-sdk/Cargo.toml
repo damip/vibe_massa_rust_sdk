@@ -9,7 +9,7 @@ default = ["panic-abort"]
 panic-abort = []
 
 [dependencies]
-massa-args = { path = "../massa-args", default-features = false }
+massa-types = { path = "../massa-types", default-features = false }
 
 [dev-dependencies]
 anyhow = { workspace = true }

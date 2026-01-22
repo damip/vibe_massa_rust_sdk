@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::PathBuf;
 
-use massa_args::Args;
 use massa_testkit::TestRuntime;
+use massa_types::Args;
 
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))

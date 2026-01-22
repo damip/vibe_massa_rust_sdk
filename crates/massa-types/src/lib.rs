@@ -1,8 +1,11 @@
-//! Massa Args serialization compatible with AssemblyScript/JS.
+//! Massa blockchain types and Args serialization for smart contracts.
 //!
-//! This crate provides a compact, deterministic format for smart-contract call
-//! parameters. It matches the AssemblyScript `Args` encoding used by the Massa
-//! runtime and `massa-web3`.
+//! This crate provides types and serialization utilities for Massa smart contracts:
+//!
+//! - [`Args`]: A compact, deterministic format for smart-contract call parameters,
+//!   compatible with the AssemblyScript `Args` encoding used by the Massa runtime
+//!   and `massa-web3`.
+//! - [`U256`]: A 256-bit unsigned integer type compatible with Massa's AS `u256`.
 //!
 //! # Format overview
 //! - Numbers are little-endian.
@@ -11,9 +14,11 @@
 //! - Arrays encode length followed by elements.
 //!
 //! # Example
-//! ```rust
-//! use massa_args::Args;
 //!
+//! ```rust
+//! use massa_types::{Args, U256};
+//!
+//! // Using Args for serialization
 //! let mut args = Args::new();
 //! args.add_u64(10).add_string("hello").add_bool(true);
 //! let bytes = args.into_bytes();
@@ -26,6 +31,26 @@
 //! assert_eq!(value, 10);
 //! assert_eq!(label, "hello");
 //! assert!(flag);
+//!
+//! // Using U256 for large integers
+//! let a = U256::from(1000u64);
+//! let b = U256::from(2000u64);
+//! let sum = a + b;
+//! assert_eq!(sum, U256::from(3000u64));
+//! ```
+//!
+//! # U256 with Args
+//!
+//! ```rust
+//! use massa_types::{Args, U256};
+//!
+//! let mut args = Args::new();
+//! args.add_u256(U256::from(1_000_000_000_000u64));
+//! let bytes = args.into_bytes();
+//!
+//! let mut decoded = Args::from_bytes(bytes);
+//! let value = decoded.next_u256().unwrap();
+//! assert_eq!(value, U256::from(1_000_000_000_000u64));
 //! ```
 //!
 //! # Error handling
@@ -36,6 +61,10 @@
 
 extern crate alloc;
 
+mod u256;
+
+pub use u256::U256;
+
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::convert::TryFrom;
@@ -43,8 +72,11 @@ use core::convert::TryFrom;
 #[derive(Debug, Clone, PartialEq, Eq)]
 /// Errors that can occur while decoding arguments.
 pub enum ArgsError {
+    /// Tried to read past the end of the buffer.
     OutOfRange(&'static str),
+    /// String was not valid UTF-8.
     InvalidUtf8,
+    /// Array length didn't match expected element size.
     InvalidLength,
 }
 
@@ -61,8 +93,52 @@ impl core::fmt::Display for ArgsError {
 #[cfg(feature = "std")]
 impl std::error::Error for ArgsError {}
 
-#[derive(Clone, Debug, Default)]
 /// Builder/reader for serialized call arguments.
+///
+/// This struct provides a compact, deterministic format for smart-contract call
+/// parameters, compatible with the AssemblyScript `Args` encoding used by the Massa
+/// runtime and `massa-web3`. It allows for easy serialization of various data types
+/// into a byte vector and deserialization from it.
+///
+/// # Examples
+///
+/// ## Serialization
+/// ```rust
+/// use massa_types::Args;
+///
+/// let mut args = Args::new();
+/// args.add_u64(10)
+///     .add_string("hello")
+///     .add_bool(true)
+///     .add_bytes(&[1, 2, 3]);
+/// let bytes = args.into_bytes();
+/// ```
+///
+/// ## Deserialization
+/// ```rust
+/// use massa_types::Args;
+///
+/// let serialized_data = vec![
+///     10, 0, 0, 0, 0, 0, 0, 0, // u64: 10
+///     5, 0, 0, 0,              // string length: 5
+///     104, 101, 108, 108, 111, // string: "hello"
+///     1,                       // bool: true
+///     3, 0, 0, 0,              // bytes length: 3
+///     1, 2, 3,                 // bytes: [1, 2, 3]
+/// ];
+/// let mut args = Args::from_bytes(serialized_data);
+///
+/// let val_u64 = args.next_u64().unwrap();
+/// let val_string = args.next_string().unwrap();
+/// let val_bool = args.next_bool().unwrap();
+/// let val_bytes = args.next_bytes().unwrap();
+///
+/// assert_eq!(val_u64, 10);
+/// assert_eq!(val_string, "hello");
+/// assert_eq!(val_bool, true);
+/// assert_eq!(val_bytes, vec![1, 2, 3]);
+/// ```
+#[derive(Clone, Debug, Default)]
 pub struct Args {
     serialized: Vec<u8>,
     offset: usize,
@@ -162,6 +238,14 @@ impl Args {
         self
     }
 
+    /// Append a `U256` value (32 bytes, little-endian).
+    ///
+    /// Compatible with Massa's `u256.toStaticBytes()`.
+    pub fn add_u256(&mut self, value: U256) -> &mut Self {
+        self.serialized.extend_from_slice(&value.to_le_bytes());
+        self
+    }
+
     /// Append an `f32` value (IEEE-754, little-endian).
     pub fn add_f32(&mut self, value: f32) -> &mut Self {
         self.serialized
@@ -196,7 +280,7 @@ impl Args {
     /// Append an array of UTF-8 strings.
     ///
     /// ```rust
-    /// use massa_args::Args;
+    /// use massa_types::Args;
     ///
     /// let mut args = Args::new();
     /// args.add_string_array(&["a".to_string(), "b".to_string()]);
@@ -256,6 +340,15 @@ impl Args {
         self.add_bytes(&content)
     }
 
+    /// Append a length-prefixed `U256` array.
+    pub fn add_u256_array(&mut self, value: &[U256]) -> &mut Self {
+        let mut content = Vec::with_capacity(value.len() * 32);
+        for v in value {
+            content.extend_from_slice(&v.to_le_bytes());
+        }
+        self.add_bytes(&content)
+    }
+
     /// Read the next `u8` value.
     pub fn next_u8(&mut self) -> Result<u8, ArgsError> {
         if self.offset + 1 > self.serialized.len() {
@@ -309,6 +402,13 @@ impl Args {
     /// Read the next `i128` value.
     pub fn next_i128(&mut self) -> Result<i128, ArgsError> {
         self.read_fixed(16, "i128", i128::from_le_bytes)
+    }
+
+    /// Read the next `U256` value (32 bytes, little-endian).
+    ///
+    /// Compatible with Massa's `u256.fromUint8ArrayLE()`.
+    pub fn next_u256(&mut self) -> Result<U256, ArgsError> {
+        self.read_fixed(32, "u256", U256::from_le_bytes)
     }
 
     /// Read the next `f32` value.
@@ -394,10 +494,25 @@ impl Args {
         Ok(out)
     }
 
+    /// Read a length-prefixed `U256` array.
+    pub fn next_u256_array(&mut self) -> Result<Vec<U256>, ArgsError> {
+        let bytes = self.next_bytes()?;
+        if bytes.len() % 32 != 0 {
+            return Err(ArgsError::InvalidLength);
+        }
+        let mut out = Vec::with_capacity(bytes.len() / 32);
+        for chunk in bytes.chunks_exact(32) {
+            let mut arr = [0u8; 32];
+            arr.copy_from_slice(chunk);
+            out.push(U256::from_le_bytes(arr));
+        }
+        Ok(out)
+    }
+
     /// Read a length-prefixed string array.
     ///
     /// ```rust
-    /// use massa_args::Args;
+    /// use massa_types::Args;
     ///
     /// let mut args = Args::new();
     /// args.add_string_array(&["a".to_string(), "b".to_string()]);
@@ -457,18 +572,44 @@ impl Args {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-/// Little-endian 256-bit unsigned value wrapper for Args payloads.
-pub struct U256(pub [u8; 32]);
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-impl U256 {
-    /// Create a U256 from little-endian bytes.
-    pub fn from_le_bytes(bytes: [u8; 32]) -> Self {
-        Self(bytes)
+    #[test]
+    fn test_u256_roundtrip() {
+        let mut args = Args::new();
+        let original = U256::from(0x123456789ABCDEF0u64);
+        args.add_u256(original);
+        let bytes = args.into_bytes();
+        assert_eq!(bytes.len(), 32);
+
+        let mut decoded = Args::from_bytes(bytes);
+        let recovered = decoded.next_u256().unwrap();
+        assert_eq!(original, recovered);
     }
 
-    /// Return the little-endian byte representation.
-    pub fn to_le_bytes(self) -> [u8; 32] {
-        self.0
+    #[test]
+    fn test_u256_array_roundtrip() {
+        let mut args = Args::new();
+        let values = vec![U256::from(100u64), U256::from(200u64), U256::from(300u64)];
+        args.add_u256_array(&values);
+        let bytes = args.into_bytes();
+
+        let mut decoded = Args::from_bytes(bytes);
+        let recovered = decoded.next_u256_array().unwrap();
+        assert_eq!(values, recovered);
+    }
+
+    #[test]
+    fn test_basic_roundtrip() {
+        let mut args = Args::new();
+        args.add_u64(10).add_string("hello").add_bool(true);
+        let bytes = args.into_bytes();
+
+        let mut decoded = Args::from_bytes(bytes);
+        assert_eq!(decoded.next_u64().unwrap(), 10);
+        assert_eq!(decoded.next_string().unwrap(), "hello");
+        assert!(decoded.next_bool().unwrap());
     }
 }
