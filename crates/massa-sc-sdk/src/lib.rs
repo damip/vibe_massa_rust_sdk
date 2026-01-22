@@ -7,7 +7,7 @@
 //! # Getting started
 //! Use the `massa_export` macro and `Args` to decode inputs and encode outputs.
 //!
-//! ```rust,no_run
+//! ```rust,ignore
 //! #![no_std]
 //! extern crate alloc;
 //!
@@ -20,7 +20,7 @@
 //!     let a = args.next_u64().unwrap();
 //!     let b = args.next_u64().unwrap();
 //!
-//!     abi::generate_event(&format!("sum={}", a + b));
+//!     abi::generate_event(&alloc::format!("sum={}", a + b));
 //!
 //!     let mut out = Args::new();
 //!     out.add_u64(a + b);

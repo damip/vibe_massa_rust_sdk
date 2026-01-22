@@ -5,9 +5,9 @@
 //! validate ABI behavior and storage/event side effects.
 //!
 //! # Example
-//! ```rust
+//! ```rust,no_run
 //! use massa_testkit::TestRuntime;
-//! use massa_args::Args;
+//! use massa_types::Args;
 //!
 //! let wasm = std::fs::read("target/wasm32v1-none/release/hello_world.wasm")?;
 //! let mut args = Args::new();

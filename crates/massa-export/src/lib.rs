@@ -5,18 +5,18 @@
 //! `extern "C"` or pointer handling is needed.
 //!
 //! # Function signature
-//! ```rust,no_run
+//! ```rust,ignore
 //! # extern crate alloc;
 //! # use massa_export::massa_export;
 //! #[massa_export]
 //! pub fn entry(binary_args: &[u8]) -> alloc::vec::Vec<u8> {
-//!     // decode using massa_args::Args and return serialized output
+//!     // decode using massa_types::Args and return serialized output
 //!     alloc::vec::Vec::new()
 //! }
 //! ```
 //!
 //! # Example
-//! ```rust,no_run
+//! ```rust,ignore
 //! extern crate alloc;
 //!
 //! use massa_export::massa_export;

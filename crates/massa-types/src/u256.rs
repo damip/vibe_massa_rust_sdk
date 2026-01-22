@@ -59,16 +59,38 @@ pub struct U256 {
 
 impl U256 {
     /// The zero value.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    /// assert!(U256::ZERO.is_zero());
+    /// assert_eq!(U256::ZERO.to_le_bytes(), [0u8; 32]);
+    /// ```
     pub const ZERO: Self = Self {
         limbs: [0, 0, 0, 0],
     };
 
     /// The value `1`.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    /// assert_eq!(U256::ONE, U256::from(1u64));
+    /// ```
     pub const ONE: Self = Self {
         limbs: [1, 0, 0, 0],
     };
 
     /// The maximum value (2^256 - 1).
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    /// // MAX has all bits set
+    /// assert_eq!(U256::MAX.count_ones(), 256);
+    /// // MAX + 1 overflows
+    /// assert!(U256::MAX.checked_add(U256::ONE).is_none());
+    /// ```
     pub const MAX: Self = Self {
         limbs: [u64::MAX, u64::MAX, u64::MAX, u64::MAX],
     };
@@ -82,12 +104,36 @@ impl U256 {
     /// Create a U256 from four 64-bit limbs (little-endian order).
     ///
     /// `limbs[0]` is the least significant, `limbs[3]` is the most significant.
+    ///
+    /// This is compatible with AssemblyScript's `new u256(lo1, lo2, hi1, hi2)`.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// // Create value 2^64 (second limb is 1)
+    /// let v = U256::from_limbs([0, 1, 0, 0]);
+    /// assert_eq!(v, U256::ONE << 64);
+    ///
+    /// // Compatible with AS: new u256(444, 666, 555, 2222)
+    /// let as_compat = U256::from_limbs([444, 666, 555, 2222]);
+    /// assert_eq!(as_compat.to_limbs(), [444, 666, 555, 2222]);
+    /// ```
     #[inline]
     pub const fn from_limbs(limbs: [u64; 4]) -> Self {
         Self { limbs }
     }
 
     /// Return the four 64-bit limbs (little-endian order).
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    /// let v = U256::from(0x123456789ABCDEFu64);
+    /// let limbs = v.to_limbs();
+    /// assert_eq!(limbs[0], 0x123456789ABCDEF);
+    /// assert_eq!(limbs[1], 0);
+    /// ```
     #[inline]
     pub const fn to_limbs(self) -> [u64; 4] {
         self.limbs
@@ -96,6 +142,18 @@ impl U256 {
     /// Create a U256 from 32 bytes in little-endian order.
     ///
     /// This is compatible with Massa's `u256.fromUint8ArrayLE()`.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// // Value 256 = 0x100 in little-endian bytes
+    /// let mut bytes = [0u8; 32];
+    /// bytes[0] = 0x00;
+    /// bytes[1] = 0x01; // 256 = 0x0100 in LE
+    /// let v = U256::from_le_bytes(bytes);
+    /// assert_eq!(v, U256::from(256u64));
+    /// ```
     #[inline]
     pub const fn from_le_bytes(bytes: [u8; 32]) -> Self {
         Self {
@@ -122,6 +180,20 @@ impl U256 {
     /// Return 32 bytes in little-endian order.
     ///
     /// This is compatible with Massa's `u256.toStaticBytes()`.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// let v = U256::from(0x04030201u64);
+    /// let bytes = v.to_le_bytes();
+    /// // Little-endian: least significant byte first
+    /// assert_eq!(bytes[0], 0x01);
+    /// assert_eq!(bytes[1], 0x02);
+    /// assert_eq!(bytes[2], 0x03);
+    /// assert_eq!(bytes[3], 0x04);
+    /// assert_eq!(bytes[4..], [0u8; 28]);
+    /// ```
     #[inline]
     pub const fn to_le_bytes(self) -> [u8; 32] {
         let l0 = self.limbs[0].to_le_bytes();
@@ -223,6 +295,18 @@ impl U256 {
     }
 
     /// Checked addition. Returns `None` on overflow.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// let a = U256::from(100u64);
+    /// let b = U256::from(200u64);
+    /// assert_eq!(a.checked_add(b), Some(U256::from(300u64)));
+    ///
+    /// // Overflow returns None
+    /// assert_eq!(U256::MAX.checked_add(U256::ONE), None);
+    /// ```
     #[inline]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
         let (result, overflow) = self.overflowing_add(rhs);
@@ -230,6 +314,18 @@ impl U256 {
     }
 
     /// Checked subtraction. Returns `None` on underflow.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// let a = U256::from(300u64);
+    /// let b = U256::from(100u64);
+    /// assert_eq!(a.checked_sub(b), Some(U256::from(200u64)));
+    ///
+    /// // Underflow returns None
+    /// assert_eq!(U256::ZERO.checked_sub(U256::ONE), None);
+    /// ```
     #[inline]
     pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
         let (result, overflow) = self.overflowing_sub(rhs);
@@ -237,6 +333,18 @@ impl U256 {
     }
 
     /// Checked multiplication. Returns `None` on overflow.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// let a = U256::from(100u64);
+    /// let b = U256::from(200u64);
+    /// assert_eq!(a.checked_mul(b), Some(U256::from(20000u64)));
+    ///
+    /// // Large values overflow
+    /// assert_eq!(U256::MAX.checked_mul(U256::from(2u64)), None);
+    /// ```
     #[inline]
     pub fn checked_mul(self, rhs: Self) -> Option<Self> {
         let (result, overflow) = self.overflowing_mul(rhs);
@@ -244,6 +352,18 @@ impl U256 {
     }
 
     /// Checked division. Returns `None` if `rhs` is zero.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// let a = U256::from(100u64);
+    /// let b = U256::from(3u64);
+    /// assert_eq!(a.checked_div(b), Some(U256::from(33u64)));
+    ///
+    /// // Division by zero returns None
+    /// assert_eq!(a.checked_div(U256::ZERO), None);
+    /// ```
     #[inline]
     pub fn checked_div(self, rhs: Self) -> Option<Self> {
         if rhs.is_zero() {
@@ -264,6 +384,14 @@ impl U256 {
     }
 
     /// Saturating addition. Clamps at `MAX` on overflow.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// assert_eq!(U256::MAX.saturating_add(U256::ONE), U256::MAX);
+    /// assert_eq!(U256::from(100u64).saturating_add(U256::from(50u64)), U256::from(150u64));
+    /// ```
     #[inline]
     pub const fn saturating_add(self, rhs: Self) -> Self {
         let (result, overflow) = self.overflowing_add(rhs);
@@ -415,6 +543,15 @@ impl U256 {
     }
 
     /// Raise to a power using binary exponentiation.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// assert_eq!(U256::from(2u64).pow(10), U256::from(1024u64));
+    /// assert_eq!(U256::from(10u64).pow(0), U256::ONE);
+    /// assert_eq!(U256::from(3u64).pow(3), U256::from(27u64));
+    /// ```
     pub fn pow(self, exp: u32) -> Self {
         if exp == 0 {
             return Self::ONE;
@@ -453,6 +590,21 @@ impl U256 {
     }
 
     /// Parse from a decimal string.
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// let v = U256::from_dec_str("123456789").unwrap();
+    /// assert_eq!(v, U256::from(123456789u64));
+    ///
+    /// // Large values work too
+    /// let large = U256::from_dec_str("115792089237316195423570985008687907853269984665640564039457584007913129639935").unwrap();
+    /// assert_eq!(large, U256::MAX);
+    ///
+    /// // Invalid returns None
+    /// assert!(U256::from_dec_str("not a number").is_none());
+    /// ```
     pub fn from_dec_str(s: &str) -> Option<Self> {
         let s = s.trim();
         if s.is_empty() {
@@ -469,6 +621,20 @@ impl U256 {
     }
 
     /// Parse from a hexadecimal string (with or without 0x prefix).
+    ///
+    /// # Example
+    /// ```
+    /// use massa_types::U256;
+    ///
+    /// assert_eq!(U256::from_hex_str("ff").unwrap(), U256::from(255u64));
+    /// assert_eq!(U256::from_hex_str("0xFF").unwrap(), U256::from(255u64));
+    /// assert_eq!(U256::from_hex_str("0xDEADBEEF").unwrap(), U256::from(0xDEADBEEFu64));
+    ///
+    /// // Invalid returns None
+    /// assert!(U256::from_hex_str("not hex").is_none());
+    /// // Too long (> 64 hex chars) returns None
+    /// assert!(U256::from_hex_str(&"f".repeat(65)).is_none());
+    /// ```
     pub fn from_hex_str(s: &str) -> Option<Self> {
         let s = s.trim().trim_start_matches("0x").trim_start_matches("0X");
         if s.is_empty() || s.len() > 64 {
@@ -1096,5 +1262,138 @@ mod tests {
     fn test_pow() {
         assert_eq!(U256::from(2u64).pow(10), U256::from(1024u64));
         assert_eq!(U256::from(3u64).pow(0), U256::ONE);
+    }
+
+    // ========================================================================
+    // Massa AS SDK Compatibility Tests
+    // ========================================================================
+    // These tests verify that our serialization matches the AssemblyScript SDK.
+    // The AS SDK uses `as-bignum` which stores U256 as 4 x u64 limbs in LE order.
+    // Serialization uses `u256.toStaticBytes()` (LE bytes) and deserialization
+    // uses `u256.fromUint8ArrayLE()`.
+
+    #[test]
+    fn test_massa_compat_zero() {
+        // u256.Zero in AS is all zeros
+        let zero = U256::ZERO;
+        let bytes = zero.to_le_bytes();
+        assert_eq!(bytes, [0u8; 32]);
+    }
+
+    #[test]
+    fn test_massa_compat_max() {
+        // u256.Max in AS is all 0xFF bytes
+        let max = U256::MAX;
+        let bytes = max.to_le_bytes();
+        assert_eq!(bytes, [0xFFu8; 32]);
+    }
+
+    #[test]
+    fn test_massa_compat_from_limbs() {
+        // AS: new u256(444, 666, 555, 2222) creates a u256 with:
+        //   lo1=444, lo2=666, hi1=555, hi2=2222
+        // This matches our from_limbs([lo1, lo2, hi1, hi2])
+        let v = U256::from_limbs([444, 666, 555, 2222]);
+
+        // Verify limbs are stored correctly
+        assert_eq!(v.to_limbs(), [444, 666, 555, 2222]);
+
+        // Verify byte serialization
+        let bytes = v.to_le_bytes();
+
+        // First 8 bytes = 444 in LE = [0xBC, 0x01, 0, 0, 0, 0, 0, 0]
+        assert_eq!(u64::from_le_bytes(bytes[0..8].try_into().unwrap()), 444);
+        // Next 8 bytes = 666 in LE
+        assert_eq!(u64::from_le_bytes(bytes[8..16].try_into().unwrap()), 666);
+        // Next 8 bytes = 555 in LE
+        assert_eq!(u64::from_le_bytes(bytes[16..24].try_into().unwrap()), 555);
+        // Last 8 bytes = 2222 in LE
+        assert_eq!(u64::from_le_bytes(bytes[24..32].try_into().unwrap()), 2222);
+    }
+
+    #[test]
+    fn test_massa_compat_u128_max_plus_one() {
+        // AS test: u256.add(u256.fromU128(u128.Max), u256.fromU64(1))
+        // This is u128::MAX + 1 = 2^128
+        let u128_max = U256::from(u128::MAX);
+        let result = u128_max + U256::ONE;
+
+        // 2^128 should have limbs [0, 0, 1, 0]
+        assert_eq!(result.to_limbs(), [0, 0, 1, 0]);
+
+        // Verify byte representation
+        let bytes = result.to_le_bytes();
+        let mut expected = [0u8; 32];
+        expected[16] = 1; // 2^128 has bit 128 set, which is byte 16
+        assert_eq!(bytes, expected);
+    }
+
+    #[test]
+    fn test_massa_compat_serialization_roundtrip() {
+        // Test various values roundtrip through bytes (as Args would use)
+        let test_values = [
+            U256::ZERO,
+            U256::ONE,
+            U256::MAX,
+            U256::from(u64::MAX),
+            U256::from(u128::MAX),
+            U256::from_limbs([444, 666, 555, 2222]),
+            U256::from_limbs([
+                0x123456789ABCDEF0,
+                0xFEDCBA9876543210,
+                0x1111111111111111,
+                0x2222222222222222,
+            ]),
+        ];
+
+        for original in test_values {
+            let bytes = original.to_le_bytes();
+            let recovered = U256::from_le_bytes(bytes);
+            assert_eq!(original, recovered, "Roundtrip failed for {:?}", original);
+        }
+    }
+
+    #[test]
+    fn test_massa_compat_args_format() {
+        // Verify the exact byte format matches what AS Args produces
+        // In Args, U256 is serialized as 32 raw bytes (no length prefix)
+
+        let v = U256::from(0x0102030405060708u64);
+        let bytes = v.to_le_bytes();
+
+        // Little-endian: least significant byte first
+        assert_eq!(bytes[0], 0x08);
+        assert_eq!(bytes[1], 0x07);
+        assert_eq!(bytes[2], 0x06);
+        assert_eq!(bytes[3], 0x05);
+        assert_eq!(bytes[4], 0x04);
+        assert_eq!(bytes[5], 0x03);
+        assert_eq!(bytes[6], 0x02);
+        assert_eq!(bytes[7], 0x01);
+        // Rest should be zero
+        assert_eq!(&bytes[8..], &[0u8; 24]);
+    }
+
+    #[test]
+    fn test_display_traits() {
+        let v = U256::from(255u64);
+        assert_eq!(format!("{}", v), "255");
+        assert_eq!(format!("{:x}", v), "ff");
+        assert_eq!(format!("{:X}", v), "FF");
+        assert_eq!(format!("{:#x}", v), "0xff");
+        assert_eq!(format!("{:#X}", v), "0xFF");
+    }
+
+    #[test]
+    fn test_max_decimal_string() {
+        // Verify MAX converts to the correct decimal string
+        let max_str = U256::MAX.to_dec_string();
+        let expected =
+            "115792089237316195423570985008687907853269984665640564039457584007913129639935";
+        assert_eq!(max_str, expected);
+
+        // And can be parsed back
+        let parsed = U256::from_dec_str(&max_str).unwrap();
+        assert_eq!(parsed, U256::MAX);
     }
 }
