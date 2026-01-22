@@ -93,6 +93,83 @@ cargo run -p massa-cli -- events \
   --final-only
 ```
 
+## Deploying on Mainnet
+
+Once you've tested your smart contract on buildnet, deploying to mainnet follows the same process with a different RPC endpoint.
+
+### Mainnet RPC Endpoint
+
+The Massa mainnet JSON-RPC endpoint is: `https://mainnet.massa.net/api/v2`
+
+### 1) Build your contract
+
+```bash
+cargo build -p hello-world --release --target wasm32v1-none
+```
+
+### 2) Create constructor args (if needed)
+
+```bash
+cargo run -p massa-cli -- args \
+  --arg string:"Hello from Rust SDK" \
+  --out ./constructor.args
+```
+
+### 3) Deploy on mainnet
+
+```bash
+cargo run -p massa-cli -- deploy \
+  --rpc https://mainnet.massa.net/api/v2 \
+  --private-key <YOUR_MAINNET_PRIVATE_KEY> \
+  --bytecode target/wasm32v1-none/release/hello_world.wasm \
+  --args-file ./constructor.args \
+  --coins 1 \
+  --wait-final
+```
+
+**Important notes for mainnet deployment:**
+- Ensure your mainnet wallet has sufficient MAS tokens for deployment costs (gas + storage)
+- Storage cost is approximately 0.0001 MAS per byte
+- The `--coins` parameter specifies MAS tokens to send to the contract constructor
+- Use `--wait-final` to wait for the operation to be finalized
+
+### 4) Call a function on mainnet
+
+```bash
+cargo run -p massa-cli -- args --arg string:"New message" --out ./call.args
+cargo run -p massa-cli -- call \
+  --rpc https://mainnet.massa.net/api/v2 \
+  --private-key <YOUR_MAINNET_PRIVATE_KEY> \
+  --target <CONTRACT_ADDRESS> \
+  --function set_message \
+  --args-file ./call.args \
+  --coins 0 \
+  --wait-final
+```
+
+### 5) Read events from mainnet
+
+```bash
+cargo run -p massa-cli -- events \
+  --rpc https://mainnet.massa.net/api/v2 \
+  --operation-id <OPERATION_ID> \
+  --final-only
+```
+
+### Comparing Buildnet vs Mainnet
+
+| Feature | Buildnet | Mainnet |
+|---------|----------|---------|
+| RPC Endpoint | `https://buildnet.massa.net/api/v2` | `https://mainnet.massa.net/api/v2` |
+| Purpose | Testing & development | Production |
+| Tokens | Free testnet MAS | Real MAS |
+| State persistence | May be reset | Permanent |
+
+### Getting MAS Tokens
+
+- **Buildnet**: Use the [Massa faucet](https://discord.gg/massa) on Discord
+- **Mainnet**: Purchase MAS on exchanges or receive from other users
+
 ## Writing a contract
 
 Use `massa_export` and `massa-sc-sdk`:
@@ -160,6 +237,31 @@ cargo build -p my-contract --release --target wasm32v1-none
 
 - ABI strings are UTF-16 (AssemblyScript). The SDK handles conversions for host calls.
 - `Args` strings are UTF-8, matching AS/JS serialization.
+
+### Error handling and panics
+
+When your smart contract panics, the error message bubbles up to the Massa runtime just like AssemblyScript contracts. The panic message, file, line, and column are all captured and returned as an error event.
+
+```rust
+#[massa_export]
+pub fn my_function(binary_args: &[u8]) -> alloc::vec::Vec<u8> {
+    let mut args = Args::from_bytes(binary_args.to_vec());
+    // This will produce a clear error message if deserialization fails
+    let value = args.must_next("value", |a| a.next_u64());
+    
+    // Or use expect/unwrap for custom messages
+    let name = args.next_string().expect("Missing name argument");
+    
+    // Panic with a custom message
+    if value == 0 {
+        panic!("Value cannot be zero");
+    }
+    
+    Args::new().into_bytes()
+}
+```
+
+When a panic occurs, the error message appears in the operation's events with `is_error: true`.
 
 ## U256 Type
 

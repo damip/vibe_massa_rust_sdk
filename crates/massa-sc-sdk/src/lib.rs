@@ -78,7 +78,36 @@ pub mod storage;
 pub use massa_types::{Args, U256};
 
 #[cfg(all(feature = "panic-abort", target_arch = "wasm32"))]
-#[panic_handler]
-fn panic_handler(_info: &core::panic::PanicInfo) -> ! {
-    core::arch::wasm32::unreachable()
+mod panic_impl {
+    use alloc::format;
+    use crate::memory::alloc_string;
+
+    #[link(wasm_import_module = "env")]
+    unsafe extern "C" {
+        fn abort(message: i32, filename: i32, line: i32, col: i32);
+    }
+
+    #[panic_handler]
+    fn panic_handler(info: &core::panic::PanicInfo) -> ! {
+        // Format the panic message using Display trait
+        let message = format!("{}", info.message());
+
+        // Extract location if available
+        let (filename, line, col) = if let Some(loc) = info.location() {
+            (loc.file(), loc.line() as i32, loc.column() as i32)
+        } else {
+            ("unknown", 0, 0)
+        };
+
+        // Allocate AS strings and call abort
+        let msg_ptr = alloc_string(&message);
+        let file_ptr = alloc_string(filename);
+
+        unsafe {
+            abort(msg_ptr, file_ptr, line, col);
+        }
+
+        // Should not reach here, but satisfy the never-returning type
+        core::arch::wasm32::unreachable()
+    }
 }
